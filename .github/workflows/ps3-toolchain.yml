@@ -132,23 +132,31 @@ jobs:
           test -s "$PSL1GHT/ppu/include/sysutil/msg.h"
           test -s "$PSL1GHT/ppu/include/sysutil/sysutil.h"
 
-          for tool in sprxlinker make_self fself; do
+          for tool in \
+            sprxlinker make_self fself \
+            make_self_npdrm package_finalize pkg sfo
+          do
             command -v "$tool"
           done
 
-      - name: Build MajedSport application
+      - name: Build MajedSport PKG
         run: |
           set -euo pipefail
 
           test -s Makefile
           test -s src/main.cpp
 
+          make clean
           make -j2 VERBOSE=1
 
           test -s majedsport.elf
           test -s majedsport.self
+          test -s majedsport.pkg
 
-      - name: Package build
+          echo "PS3 package created successfully."
+          ls -lh majedsport.elf majedsport.self majedsport.pkg
+
+      - name: Package build artifacts
         run: |
           set -euo pipefail
 
@@ -156,6 +164,7 @@ jobs:
 
           cp majedsport.elf release/
           cp majedsport.self release/
+          cp majedsport.pkg release/
 
           if [ -s majedsport.fake.self ]; then
             cp majedsport.fake.self release/
@@ -202,3 +211,6 @@ jobs:
           echo "===== Project files ====="
           ls -la
           ls -la src
+
+          echo "===== Build outputs ====="
+          ls -lh majedsport.* || true
