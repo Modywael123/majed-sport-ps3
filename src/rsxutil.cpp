@@ -255,3 +255,12 @@ void flip()
 
     first_fb = 0;
 }
+
+u32 *get_framebuffer(void)
+{
+    if (curr_fb > 1)
+        return NULL;
+
+    return color_buffer[curr_fb];
+}
+
