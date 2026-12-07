@@ -56,6 +56,20 @@ jobs:
           "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" --version
           "$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++" --version
 
+      - name: Add PSL1GHT compiler aliases
+        run: |
+          cd "$PS3DEV/ppu/bin"
+
+          ln -sf powerpc64-ps3-elf-gcc ppu-gcc
+          ln -sf powerpc64-ps3-elf-g++ ppu-g++
+          ln -sf powerpc64-ps3-elf-as ppu-as
+          ln -sf powerpc64-ps3-elf-ar ppu-ar
+          ln -sf powerpc64-ps3-elf-strip ppu-strip
+          ln -sf powerpc64-ps3-elf-objcopy ppu-objcopy
+
+          ppu-gcc --version
+          ppu-g++ --version
+
       - name: Build PSL1GHT SDK
         run: |
           git clone https://github.com/ps3dev/PSL1GHT.git
