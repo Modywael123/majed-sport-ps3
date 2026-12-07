@@ -50,16 +50,20 @@ all: $(BUILD)
 
 $(BUILD):
 	@mkdir -p $@
-	@$(MAKE) --no-print-directory -C $@ -f $(CURDIR)/Makefile
+	@$(MAKE) --no-print-directory -C $@ -f $(CURDIR)/Makefile $(OUTPUT).pkg
 
 clean:
-	rm -rf $(BUILD) $(OUTPUT).elf $(OUTPUT).self
+	rm -rf $(BUILD) $(OUTPUT).elf $(OUTPUT).self \
+		$(OUTPUT).fake.self $(OUTPUT).pkg $(OUTPUT).gnpdrm.pkg
 
 else
 
 DEPENDS := $(OFILES:.o=.d)
 
+$(OUTPUT).pkg: $(OUTPUT).self
+
 $(OUTPUT).self: $(OUTPUT).elf
+
 $(OUTPUT).elf: $(OFILES)
 
 -include $(DEPENDS)
