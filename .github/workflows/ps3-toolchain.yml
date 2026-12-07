@@ -1,47 +1,36 @@
 
-name: Build PS3 PPU toolchain
+name: Build PS3 Homebrew
 
 on:
   workflow_dispatch:
   push:
     paths:
       - ".github/workflows/ps3-toolchain.yml"
+      - "src/**"
+      - "Makefile"
 
 permissions:
   contents: read
 
 jobs:
-  build-ppu:
+  build-ps3:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
 
     steps:
-      - name: Check out this project
+      - name: Check out project
         uses: actions/checkout@v4
 
-      - name: Install build dependencies
+      - name: Install dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential \
-            autoconf \
-            automake \
-            bison \
-            flex \
-            libelf-dev \
-            libgmp-dev \
-            libmpc-dev \
-            libmpfr-dev \
-            libncurses-dev \
-            libtool \
-            libtool-bin \
-            pkg-config \
-            texinfo \
-            wget \
-            patch \
-            zlib1g-dev
+            build-essential autoconf automake bison flex \
+            libelf-dev libgmp-dev libmpc-dev libmpfr-dev \
+            libncurses-dev libtool libtool-bin pkg-config \
+            texinfo wget patch zlib1g-dev python3
 
-      - name: Prepare PS3DEV environment
+      - name: Prepare environment
         run: |
           echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
           echo "PSL1GHT=$RUNNER_TEMP/psl1ght" >> "$GITHUB_ENV"
@@ -55,38 +44,42 @@ jobs:
           echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
 
-      - name: Get PS3 toolchain sources
+      - name: Build PPU toolchain
         run: |
           git clone https://github.com/ps3dev/ps3toolchain.git
-          git -C ps3toolchain checkout de85d7d5d11dc0a99d823ece3d440eea46c34d0f
-
-      - name: Verify prerequisites
-        run: |
-          libtool --version
-          test -d "$PSL1GHT"
-          test -w "$PSL1GHT"
-          echo "PS3DEV=$PS3DEV"
-          echo "PSL1GHT=$PSL1GHT"
-
-      - name: Build PPU binutils and GCC/Newlib
-        run: |
           cd ps3toolchain
+          git checkout de85d7d5d11dc0a99d823ece3d440eea46c34d0f
           ./toolchain.sh 001 002
 
-      - name: Verify the cross-compiler
+      - name: Build PSL1GHT SDK
         run: |
-          "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" --version
-          "$PS3DEV/ppu/bin/powerpc64-ps3-elf-ld" --version
+          git clone https://github.com/ps3dev/PSL1GHT.git
+          cd PSL1GHT
+          git submodule update --init --recursive
+          make
+          make install
 
-      - name: Package PPU toolchain
+      - name: Build test application
         run: |
-          tar -C "$PS3DEV" -czf ppu-toolchain.tar.gz ppu
+          if [ -f Makefile ]; then
+            make
+          else
+            echo "No project Makefile found yet."
+            exit 1
+          fi
 
-      - name: Upload PPU toolchain
+      - name: Package build
+        run: |
+          mkdir -p release
+          find . -type f \( -name "*.elf" -o -name "*.self" -o -name "*.pkg" \) \
+            -not -path "./PSL1GHT/*" \
+            -not -path "./ps3toolchain/*" \
+            -exec cp {} release/ \;
+          tar -czf ps3-homebrew-build.tar.gz release
+
+      - name: Upload build
         uses: actions/upload-artifact@v4
         with:
-          name: ps3-ppu-toolchain
-          path: ppu-toolchain.tar.gz
-          if-no-files-found: error
+          name: ps3-homebrew-build
+          path: ps3-homebrew-build.tar.gz
           retention-days: 14
-
