@@ -2,7 +2,7 @@
 .SUFFIXES:
 
 ifeq ($(strip $(PSL1GHT)),)
-$(error "PSL1GHT is not set")
+$(error "Please set PSL1GHT in your environment")
 endif
 
 include $(PSL1GHT)/ppu_rules
@@ -10,15 +10,18 @@ include $(PSL1GHT)/ppu_rules
 TARGET := majedsport
 BUILD := build
 SOURCES := src
+DATA :=
 INCLUDES :=
 
 TITLE := MajedSport PS3
 APPID := MJSP00001
+CONTENTID := UP0001-$(APPID)_00-0000000000000000
 
-CXXFLAGS := -O2 -Wall -mcpu=cell $(MACHDEP)
-LDFLAGS := $(MACHDEP)
+CFLAGS = -O2 -Wall -mcpu=cell $(MACHDEP) $(INCLUDE)
+CXXFLAGS = $(CFLAGS)
+LDFLAGS = $(MACHDEP)
 
-LIBS := -lsysutil -lio -llv2 -lm
+LIBS := -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm
 LIBDIRS :=
 
 ifneq ($(BUILD),$(notdir $(CURDIR)))
@@ -29,12 +32,17 @@ export DEPSDIR := $(CURDIR)/$(BUILD)
 export BUILDDIR := $(CURDIR)/$(BUILD)
 
 CPPFILES := $(notdir $(wildcard $(SOURCES)/*.cpp))
-export OFILES := $(CPPFILES:.cpp=.o)
+CFILES := $(notdir $(wildcard $(SOURCES)/*.c))
 
-export INCLUDE := -I$(CURDIR)/$(BUILD)
-export LIBPATHS :=
-
+ifeq ($(strip $(CPPFILES)),)
+export LD := $(CC)
+else
 export LD := $(CXX)
+endif
+
+export OFILES := $(CPPFILES:.cpp=.o) $(CFILES:.c=.o)
+export INCLUDE := $(LIBPSL1GHT_INC) -I$(CURDIR)/$(BUILD)
+export LIBPATHS := $(LIBPSL1GHT_LIB)
 
 .PHONY: all clean
 
@@ -42,7 +50,7 @@ all: $(BUILD)
 
 $(BUILD):
 	@mkdir -p $@
-	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+	@$(MAKE) --no-print-directory -C $@ -f $(CURDIR)/Makefile
 
 clean:
 	rm -rf $(BUILD) $(OUTPUT).elf $(OUTPUT).self
