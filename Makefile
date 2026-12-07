@@ -1,4 +1,3 @@
-
 .SUFFIXES:
 
 ifeq ($(strip $(PSL1GHT)),)
@@ -13,7 +12,7 @@ SOURCES := src
 DATA :=
 INCLUDES :=
 
-TITLE := MajedSport PS3
+TITLE := MajedSport PS3 Runtime Test
 APPID := MJSP00001
 CONTENTID := UP0001-$(APPID)_00-0000000000000000
 
@@ -24,7 +23,7 @@ LDFLAGS = $(MACHDEP)
 LIBS := -lrsx -lgcm_sys -lio -lsysutil -lrt -llv2 -lm
 LIBDIRS :=
 
-ifneq ($(BUILD),$(notdir $(CURDIR)))
+ifneq ($(strip $(BUILD)),$(notdir $(CURDIR)))
 
 export OUTPUT := $(CURDIR)/$(TARGET)
 export VPATH := $(CURDIR)/$(SOURCES)
