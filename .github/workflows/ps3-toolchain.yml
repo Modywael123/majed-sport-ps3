@@ -61,8 +61,8 @@ jobs:
           git clone https://github.com/ps3dev/PSL1GHT.git
           cd PSL1GHT
           git submodule update --init --recursive
-          make
           make install-ctrl
+          make
           make install
           test -f "$PSL1GHT/ppu_rules"
           test -f "$PSL1GHT/base_rules"
