@@ -1,5 +1,5 @@
 
-name: Build PS3 Homebrew
+name: Build MajedSport PS3
 
 on:
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
             libncurses-dev libtool libtool-bin pkg-config \
             texinfo wget patch zlib1g-dev python3
 
-      - name: Prepare environment
+      - name: Prepare PS3 environment
         run: |
           echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
           echo "PSL1GHT=$RUNNER_TEMP/psl1ght" >> "$GITHUB_ENV"
@@ -51,35 +51,44 @@ jobs:
           git checkout de85d7d5d11dc0a99d823ece3d440eea46c34d0f
           ./toolchain.sh 001 002
 
+      - name: Verify PPU compiler
+        run: |
+          "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" --version
+          "$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++" --version
+
       - name: Build PSL1GHT SDK
         run: |
           git clone https://github.com/ps3dev/PSL1GHT.git
           cd PSL1GHT
           git submodule update --init --recursive
           make
+          make install-ctrl
           make install
+          test -f "$PSL1GHT/ppu_rules"
+          test -f "$PSL1GHT/base_rules"
 
-      - name: Build test application
+      - name: Build MajedSport application
         run: |
-          if [ -f Makefile ]; then
-            make
-          else
-            echo "No project Makefile found yet."
-            exit 1
-          fi
+          test -f Makefile
+          test -f src/main.cpp
+          make VERBOSE=1
+          test -f majedsport.elf
+          test -f majedsport.self
 
       - name: Package build
         run: |
           mkdir -p release
-          find . -type f \( -name "*.elf" -o -name "*.self" -o -name "*.pkg" \) \
-            -not -path "./PSL1GHT/*" \
-            -not -path "./ps3toolchain/*" \
-            -exec cp {} release/ \;
-          tar -czf ps3-homebrew-build.tar.gz release
+          cp majedsport.elf release/
+          cp majedsport.self release/
+          if [ -f majedsport.fake.self ]; then
+            cp majedsport.fake.self release/
+          fi
+          tar -czf majedsport-ps3-build.tar.gz release
 
-      - name: Upload build
+      - name: Upload PS3 build
         uses: actions/upload-artifact@v4
         with:
-          name: ps3-homebrew-build
-          path: ps3-homebrew-build.tar.gz
+          name: majedsport-ps3-build
+          path: majedsport-ps3-build.tar.gz
+          if-no-files-found: error
           retention-days: 14
