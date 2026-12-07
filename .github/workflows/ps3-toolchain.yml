@@ -56,19 +56,19 @@ jobs:
           "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" --version
           "$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++" --version
 
-      - name: Add PSL1GHT compiler aliases
+      - name: Add PSL1GHT tool aliases
         run: |
-          cd "$PS3DEV/ppu/bin"
-
-          ln -sf powerpc64-ps3-elf-gcc ppu-gcc
-          ln -sf powerpc64-ps3-elf-g++ ppu-g++
-          ln -sf powerpc64-ps3-elf-as ppu-as
-          ln -sf powerpc64-ps3-elf-ar ppu-ar
-          ln -sf powerpc64-ps3-elf-strip ppu-strip
-          ln -sf powerpc64-ps3-elf-objcopy ppu-objcopy
+          for tool in "$PS3DEV"/ppu/bin/powerpc64-ps3-elf-*; do
+            if [ -x "$tool" ]; then
+              tool_name="${tool##*powerpc64-ps3-elf-}"
+              ln -sf "$tool" "$PS3DEV/ppu/bin/ppu-$tool_name"
+            fi
+          done
 
           ppu-gcc --version
           ppu-g++ --version
+          ppu-ld --version
+          ppu-as --version
 
       - name: Build PSL1GHT SDK
         run: |
