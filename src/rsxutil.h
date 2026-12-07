@@ -1,3 +1,4 @@
+
 #ifndef __RSXUTIL_H__
 #define __RSXUTIL_H__
 
@@ -18,5 +19,7 @@ int init_screen(void *host_addr, u32 size);
 void setRenderTarget(u32 index);
 void waitflip(void);
 void flip(void);
+
+u32 *get_framebuffer(void);
 
 #endif
