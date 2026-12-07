@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: majedsport-ps3-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ps3:
     runs-on: ubuntu-24.04
@@ -19,19 +23,29 @@ jobs:
 
     steps:
       - name: Check out project
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install dependencies
         run: |
+          set -euo pipefail
+
           sudo apt-get update
           sudo apt-get install -y \
-            build-essential autoconf automake bison flex \
-            libelf-dev libgmp-dev libmpc-dev libmpfr-dev \
-            libncurses-dev libtool libtool-bin pkg-config \
-            texinfo wget patch zlib1g-dev python3
+            build-essential \
+            autoconf automake bison flex \
+            libelf-dev \
+            libgmp-dev libmpc-dev libmpfr-dev \
+            libncurses-dev \
+            libtool libtool-bin \
+            pkg-config \
+            texinfo wget patch \
+            zlib1g-dev \
+            python3
 
       - name: Prepare PS3 environment
         run: |
+          set -euo pipefail
+
           echo "PS3DEV=$RUNNER_TEMP/ps3dev" >> "$GITHUB_ENV"
           echo "PSL1GHT=$RUNNER_TEMP/psl1ght" >> "$GITHUB_ENV"
 
@@ -44,60 +58,112 @@ jobs:
           echo "$RUNNER_TEMP/ps3dev/ppu/bin" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/ps3dev/spu/bin" >> "$GITHUB_PATH"
 
-      - name: Build PPU toolchain
+      - name: Build PPU and SPU toolchains
         run: |
-          git clone https://github.com/ps3dev/ps3toolchain.git
-          cd ps3toolchain
-          git checkout de85d7d5d11dc0a99d823ece3d440eea46c34d0f
-          ./toolchain.sh 001 002
+          set -euo pipefail
 
-      - name: Verify PPU compiler
-        run: |
-          "$PS3DEV/ppu/bin/powerpc64-ps3-elf-gcc" --version
-          "$PS3DEV/ppu/bin/powerpc64-ps3-elf-g++" --version
+          git clone https://github.com/ps3dev/ps3toolchain.git \
+            "$RUNNER_TEMP/ps3toolchain"
 
-      - name: Add PSL1GHT tool aliases
+          cd "$RUNNER_TEMP/ps3toolchain"
+
+          git checkout --detach \
+            de85d7d5d11dc0a99d823ece3d440eea46c34d0f
+
+          ./toolchain.sh 001 002 004 005 006
+
+      - name: Verify PPU and SPU toolchains
         run: |
-          for tool in "$PS3DEV"/ppu/bin/powerpc64-ps3-elf-*; do
-            if [ -x "$tool" ]; then
-              tool_name="${tool##*powerpc64-ps3-elf-}"
-              ln -sf "$tool" "$PS3DEV/ppu/bin/ppu-$tool_name"
-            fi
+          set -euo pipefail
+
+          echo "Checking PPU tools..."
+          for tool in \
+            ppu-gcc ppu-g++ ppu-as ppu-ld ppu-ar ppu-strip
+          do
+            command -v "$tool"
+            "$tool" --version
           done
 
-          ppu-gcc --version
-          ppu-g++ --version
-          ppu-ld --version
-          ppu-as --version
+          echo "Checking SPU tools..."
+          for tool in \
+            spu-gcc spu-g++ spu-as spu-ld spu-ar spu-strip
+          do
+            command -v "$tool"
+            "$tool" --version
+          done
 
-      - name: Build PSL1GHT SDK
+      - name: Download PSL1GHT SDK
         run: |
-          git clone https://github.com/ps3dev/PSL1GHT.git
-          cd PSL1GHT
+          set -euo pipefail
+
+          git clone https://github.com/ps3dev/PSL1GHT.git \
+            "$RUNNER_TEMP/PSL1GHT-src"
+
+          cd "$RUNNER_TEMP/PSL1GHT-src"
+
+          git checkout --detach \
+            dd4e8c9be744e3273d665c393fa6d97a87402e2e
+
           git submodule update --init --recursive
+
+      - name: Build and install PSL1GHT SDK
+        run: |
+          set -euo pipefail
+
+          cd "$RUNNER_TEMP/PSL1GHT-src"
+
           make install-ctrl
-          make
+          make -j"$(nproc)"
           make install
-          test -f "$PSL1GHT/ppu_rules"
-          test -f "$PSL1GHT/base_rules"
+
+      - name: Verify PSL1GHT SDK
+        run: |
+          set -euo pipefail
+
+          test -s "$PSL1GHT/ppu_rules"
+          test -s "$PSL1GHT/base_rules"
+          test -s "$PSL1GHT/data_rules"
+
+          test -d "$PSL1GHT/ppu/include"
+          test -d "$PSL1GHT/ppu/lib"
+          test -d "$PSL1GHT/spu/include"
+          test -d "$PSL1GHT/spu/lib"
+
+          test -s "$PSL1GHT/ppu/include/sysutil/msg.h"
+          test -s "$PSL1GHT/ppu/include/sysutil/sysutil.h"
+
+          for tool in sprxlinker make_self fself; do
+            command -v "$tool"
+          done
 
       - name: Build MajedSport application
         run: |
-          test -f Makefile
-          test -f src/main.cpp
-          make VERBOSE=1
-          test -f majedsport.elf
-          test -f majedsport.self
+          set -euo pipefail
+
+          test -s Makefile
+          test -s src/main.cpp
+
+          make -j2 VERBOSE=1
+
+          test -s majedsport.elf
+          test -s majedsport.self
 
       - name: Package build
         run: |
+          set -euo pipefail
+
           mkdir -p release
+
           cp majedsport.elf release/
           cp majedsport.self release/
-          if [ -f majedsport.fake.self ]; then
+
+          if [ -s majedsport.fake.self ]; then
             cp majedsport.fake.self release/
           fi
-          tar -czf majedsport-ps3-build.tar.gz release
+
+          tar -czf majedsport-ps3-build.tar.gz -C release .
+
+          test -s majedsport-ps3-build.tar.gz
 
       - name: Upload PS3 build
         uses: actions/upload-artifact@v4
@@ -106,3 +172,33 @@ jobs:
           path: majedsport-ps3-build.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          echo "===== PPU tools ====="
+          for tool in ppu-gcc ppu-g++ ppu-ld ppu-strip; do
+            command -v "$tool" || true
+          done
+
+          echo "===== SPU tools ====="
+          for tool in spu-gcc spu-g++ spu-ld spu-strip; do
+            command -v "$tool" || true
+          done
+
+          echo "===== PS3DEV directories ====="
+          ls -la "$PS3DEV" || true
+          ls -la "$PS3DEV/ppu/bin" || true
+          ls -la "$PS3DEV/spu/bin" || true
+          ls -la "$PS3DEV/bin" || true
+
+          echo "===== PSL1GHT installation ====="
+          ls -la "$PSL1GHT" || true
+          ls -la "$PSL1GHT/ppu" || true
+          ls -la "$PSL1GHT/ppu/lib" || true
+          ls -la "$PSL1GHT/spu" || true
+          ls -la "$PSL1GHT/spu/lib" || true
+
+          echo "===== Project files ====="
+          ls -la
+          ls -la src
